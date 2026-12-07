@@ -31,6 +31,7 @@ import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
+import DeleteIcon from "@mui/icons-material/Delete";
 import PayStub from "./PayStub";
 import Modal from "@mui/material/Modal";
 import BasicAutocomplete from "../../elements/Autocomplete";
@@ -377,7 +378,7 @@ const Sheet = ({weekly, week}: { weekly: CustomerSheet, week: string }) => {
                         {index === sheetState.Jobs.length - 1 &&
                             <TotalsRow weekly={sheetState} setSheetState={setSheetState} index={index} sums={sums}
                                        key={"totalrow-" + job.ID}
-                                       week={week} job={job}/>}
+                                       week={week} job={job} forceRefresh={forceRefresh}/>}
 
                     </span>
                 )
@@ -392,14 +393,16 @@ const TotalsRow = ({
                        sums,
                        week,
                        job,
-                       setSheetState
+                       setSheetState,
+                       forceRefresh,
                    }: {
     index: number,
     weekly: CustomerSheet,
     sums: any[],
     week: string,
     job: DailySheetJob,
-    setSheetState: any
+    setSheetState: any,
+    forceRefresh: any,
 }) => {
     const loads = job.Loads ?? [];
     const [isInvoiced, setIsInvoiced] = useState(loads[0]?.Invoiced);
@@ -424,6 +427,18 @@ const TotalsRow = ({
     const postWeeklyReopen = trpc.useMutation("weeklies.postReopen", {
         async onSuccess() {
             toast("Weekly reopened.", {autoClose: 2000, type: "success"});
+        },
+        async onError(error) {
+            toast(error.message, {autoClose: 10000, type: "error"});
+        },
+    });
+
+    const deleteUninvoicedWeekly = trpc.useMutation("weeklies.deleteUninvoiced", {
+        async onSuccess() {
+            toast("Weekly removed.", {autoClose: 2000, type: "success"});
+            if (typeof forceRefresh === "function") {
+                forceRefresh(true);
+            }
         },
         async onError(error) {
             toast(error.message, {autoClose: 10000, type: "error"});
@@ -542,6 +557,41 @@ const TotalsRow = ({
                     </Button>
                     </span>
                 </Tooltip>
+                {!weekly.InvoiceID && !isClosed ? (
+                    <Tooltip title="Remove this uninvoiced weekly. This cannot be undone if it has no remaining loads.">
+                        <span>
+                            <Button
+                                variant="contained"
+                                aria-label="Delete uninvoiced weekly"
+                                color="error"
+                                sx={{
+                                    minWidth: 30,
+                                    minHeight: 30,
+                                    maxWidth: 30,
+                                    maxHeight: 30,
+                                    mt: 0.5,
+                                }}
+                                disabled={deleteUninvoicedWeekly.isLoading}
+                                onClick={() => {
+                                    confirmDestructive({
+                                        title: "Delete weekly",
+                                        message: "This permanently deletes this uninvoiced weekly. It cannot be undone. Weeklies with loads, invoices, or closed revenue cannot be deleted.",
+                                        confirmLabel: "Delete",
+                                        onConfirm: async () => {
+                                            try {
+                                                await deleteUninvoicedWeekly.mutateAsync({ID: weekly.ID});
+                                            } catch {
+                                                // onError toast already shown
+                                            }
+                                        },
+                                    });
+                                }}
+                            >
+                                <DeleteIcon fontSize="small"/>
+                            </Button>
+                        </span>
+                    </Tooltip>
+                ) : null}
             </b>
             <Grid2
                 sx={{

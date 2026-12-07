@@ -46,6 +46,10 @@ const styles = StyleSheet.create({
 
 
 const TableRow = ({job, week, rate}: { job: CompleteJobs, week: string, rate: number }) => {
+    const loads = job.Loads ?? [];
+    if (!loads[0]) {
+        return null;
+    }
     let weight = 0;
 
     for (let i = 0; i < 7; i++) {

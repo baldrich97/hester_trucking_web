@@ -102,6 +102,7 @@ function truck(overrides: Record<string, unknown>) {
     return {
         ID: 1,
         Name: "Truck",
+        TruckNumber: "Truck",
         VIN: "VIN123456",
         LicensePlate: "PLT-1",
         Make: "Kenworth",

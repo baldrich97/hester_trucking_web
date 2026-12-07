@@ -21,7 +21,7 @@ const defaultValues = {
     ZIP: "" as string | null,
 };
 
-const Carrier = ({states}: {states?: StatesType[]}) => {
+const Carrier = ({states, onCreated}: {states?: StatesType[]; onCreated?: () => void}) => {
     const {data: statesQuery = []} = trpc.useQuery(["states.getAll"], {
         enabled: !states?.length,
     });
@@ -39,6 +39,7 @@ const Carrier = ({states}: {states?: StatesType[]}) => {
         async onSuccess() {
             toast("Successfully submitted!", {autoClose: 2000, type: "success"});
             reset(defaultValues);
+            onCreated?.();
         },
         async onError(error) {
             toast(error.message, {autoClose: 8000, type: "error"});

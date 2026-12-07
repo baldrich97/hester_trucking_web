@@ -26,6 +26,7 @@ import {complianceRouter} from "./compliance";
 import {sourcesRouter} from "./sources";
 import {reportsRouter} from "./reports";
 import {configRouter} from "./config";
+import {duplicatesRouter} from "./duplicates";
 import {protectedExampleRouter} from "./protected-example-router";
 
 export const appRouter = createRouter()
@@ -68,6 +69,7 @@ export const appRouter = createRouter()
     .merge("sources.", sourcesRouter)
     .merge("reports.", reportsRouter)
     .merge("config.", configRouter)
+    .merge("duplicates.", duplicatesRouter)
     .merge("auth.", protectedExampleRouter);
 
 // export type definition of API

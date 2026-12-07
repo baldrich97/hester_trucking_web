@@ -2,6 +2,9 @@ import {createRouter} from "./context";
 import {z} from "zod";
 import {TrucksModel} from "../../../prisma/zod";
 import {Trucks, Prisma} from "@prisma/client";
+import {TRPCError} from "@trpc/server";
+import {applyTruckIdentity, deriveTruckNumber} from "../../utils/truckIdentity";
+import {formatTruckDisplayName} from "../../utils/entityDisplay";
 import {
     SEARCH_SCAN_LIMIT,
     OTHER_GROUP,
@@ -23,6 +26,7 @@ function truckSearchClause(trimmed: string): Prisma.TrucksWhereInput | undefined
     if (trimmed.length === 0) return undefined;
     return {
         OR: [
+            {TruckNumber: {contains: trimmed}},
             {Name: {contains: trimmed}},
             {VIN: {contains: trimmed}},
             {Notes: {contains: trimmed}},
@@ -30,9 +34,32 @@ function truckSearchClause(trimmed: string): Prisma.TrucksWhereInput | undefined
     };
 }
 
+function decorateTruck(row: Trucks) {
+    return {
+        ...row,
+        DisplayName: formatTruckDisplayName(row),
+    };
+}
+
+async function backfillMissingTruckNumbers(prisma: {trucks: {findMany: Function; update: Function}}) {
+    const rows = await prisma.trucks.findMany({
+        where: {OR: [{TruckNumber: null}, {TruckNumber: ""}]},
+        select: {ID: true, Name: true, Notes: true, TruckNumber: true},
+    });
+    for (const row of rows) {
+        const truckNumber = deriveTruckNumber(row);
+        if (!truckNumber) continue;
+        await prisma.trucks.update({
+            where: {ID: row.ID},
+            data: {TruckNumber: truckNumber, Name: row.Name?.trim() || truckNumber},
+        });
+    }
+}
+
 export const trucksRouter = createRouter()
     .query("getAll", {
         async resolve({ctx}) {
+            await backfillMissingTruckNumbers(ctx.prisma);
             return ctx.prisma.trucks.findMany({where: notDeleted});
         },
     })
@@ -92,16 +119,19 @@ export const trucksRouter = createRouter()
             }
 
             const allRows = [...searchHits, ...recommendedExtras];
-            const byName = (a: Trucks, b: Trucks) => a.Name.localeCompare(b.Name);
+            const byNumber = (a: Trucks, b: Trucks) =>
+                formatTruckDisplayName(a).localeCompare(formatTruckDisplayName(b));
 
             return assembleDropdownResults([
                 {
                     group: TRUCK_GROUPS.DRIVER,
-                    rows: allRows.filter((r) => driverLinkedIDs.has(r.ID)).sort(byName),
+                    rows: allRows.filter((r) => driverLinkedIDs.has(r.ID)).sort(byNumber),
+                    decorate: decorateTruck,
                 },
                 {
                     group: TRUCK_GROUPS.OTHER,
                     rows: searchHits.filter((r) => !driverLinkedIDs.has(r.ID)),
+                    decorate: decorateTruck,
                 },
             ]);
         },
@@ -114,6 +144,7 @@ export const trucksRouter = createRouter()
             order: z.string().optional(),
         }),
         async resolve({ctx, input}) {
+            await backfillMissingTruckNumbers(ctx.prisma);
             const trimmed = (input.search ?? "").trim();
             const searchClause = truckSearchClause(trimmed);
             const baseFilters: Prisma.TrucksWhereInput[] = [notDeleted];
@@ -140,13 +171,30 @@ export const trucksRouter = createRouter()
     .mutation("put", {
         input: TrucksModel.omit({ID: true, Deleted: true}),
         async resolve({ctx, input}) {
-            return ctx.prisma.trucks.create({data: input});
+            const data = applyTruckIdentity(input);
+            if (!data.Name) {
+                throw new TRPCError({code: "BAD_REQUEST", message: "Truck number is required."});
+            }
+            return ctx.prisma.trucks.create({data});
         },
     })
     .mutation("post", {
         input: TrucksModel,
         async resolve({ctx, input}) {
-            const {ID, ...data} = input;
-            return ctx.prisma.trucks.update({where: {ID: ID}, data: data});
+            const {ID, ...rest} = input;
+            const data = applyTruckIdentity(rest);
+            if (!data.Name) {
+                throw new TRPCError({code: "BAD_REQUEST", message: "Truck number is required."});
+            }
+            return ctx.prisma.trucks.update({where: {ID: ID}, data});
+        },
+    })
+    .mutation("softDelete", {
+        input: z.object({ID: z.number()}),
+        async resolve({ctx, input}) {
+            return ctx.prisma.trucks.update({
+                where: {ID: input.ID},
+                data: {Deleted: true, Active: false},
+            });
         },
     });

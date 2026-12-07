@@ -243,7 +243,7 @@ const Loads = ({
       </div>
       <div style={{width: "48%"}}>
         <BasicAutocomplete
-            optionLabel={"Name+|+Notes"}
+            optionLabel={"DisplayName+|+Notes"}
             optionValue={"ID"}
             searchQuery={"trucks"}
             label={"Truck"}

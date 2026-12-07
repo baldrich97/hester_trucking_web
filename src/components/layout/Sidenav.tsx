@@ -21,6 +21,8 @@ import CalendarMonth from "@mui/icons-material/CalendarMonth";
 import LayersIcon from "@mui/icons-material/Layers";
 import HubIcon from "@mui/icons-material/Hub";
 import AssessmentIcon from "@mui/icons-material/Assessment";
+import CallMergeIcon from "@mui/icons-material/CallMerge";
+import BuildIcon from "@mui/icons-material/Build";
 import * as React from "react";
 import {styled} from "@mui/material/styles";
 import MuiDrawer from "@mui/material/Drawer";
@@ -101,6 +103,8 @@ function pathToSideNavIndex(currentPath: string): number {
         selectedLink = 6;
     } else if (currentPath.includes("/loadtypes")) {
         selectedLink = 7;
+    } else if (currentPath.includes("/tools")) {
+        selectedLink = 61;
     } else if (currentPath.includes("/trucks")) {
         selectedLink = 8;
     } else if (currentPath.includes("/dailies")) {
@@ -284,6 +288,7 @@ function Sidenav(props: any) {
     const [isLoadsOpen, setLoadsOpen] = React.useState<boolean>(false);
     const [isInvoicesOpen, setInvoicesOpen] = React.useState<boolean>(false);
     const [isReportsOpen, setReportsOpen] = React.useState<boolean>(false);
+    const [isToolsOpen, setToolsOpen] = React.useState<boolean>(false);
 
     const {data: overdueCount = 0} = trpc.useQuery(["invoices.getOverdueCount"], {
         staleTime: 5 * 60 * 1000,
@@ -304,6 +309,15 @@ function Sidenav(props: any) {
             setDriversOpen(true);
         }
     }, [currentPath, complianceCount, expiringSoonCount]);
+
+    React.useEffect(() => {
+        if (currentPath.includes("/reports")) {
+            setReportsOpen(true);
+        }
+        if (currentPath.includes("/tools")) {
+            setToolsOpen(true);
+        }
+    }, [currentPath]);
 
     const [selectedIndex, setSelectedIndex] = React.useState(selectedLink);
 
@@ -692,7 +706,7 @@ function Sidenav(props: any) {
                             onClick={() => setSelectedIndex(27)}
                             sx={{pl: 4}}
                         >
-                            <ListItemText primary="By Source" />
+                            <ListItemText primary="Source Audit" />
                         </NavLinkButton>
                         <NavLinkButton
                             href="/reports/customers"
@@ -700,7 +714,7 @@ function Sidenav(props: any) {
                             onClick={() => setSelectedIndex(28)}
                             sx={{pl: 4}}
                         >
-                            <ListItemText primary="By Customer" />
+                            <ListItemText primary="Customer Audit" />
                         </NavLinkButton>
                     </List>
                 </ExpandableNavItem>
@@ -756,6 +770,34 @@ function Sidenav(props: any) {
                             sx={{pl: 4}}
                         >
                             <ListItemText primary="Unprinted" />
+                        </NavLinkButton>
+                    </List>
+                </ExpandableNavItem>
+
+                <ExpandableNavItem
+                    href="/tools/duplicates"
+                    label="Tools"
+                    icon={<BuildIcon />}
+                    parentIndex={60}
+                    childIndices={[61]}
+                    selectedIndex={selectedIndex}
+                    setSelectedIndex={setSelectedIndex}
+                    open={isToolsOpen}
+                    onToggle={() => setToolsOpen(!isToolsOpen)}
+                    drawerOpen={drawerOpen}
+                    onExpandDrawer={expandDrawer}
+                >
+                    <List component="div" disablePadding>
+                        <NavLinkButton
+                            href="/tools/duplicates"
+                            selected={selectedIndex === 61}
+                            onClick={() => setSelectedIndex(61)}
+                            sx={{pl: 4}}
+                        >
+                            <ListItemIcon sx={{minWidth: 32}}>
+                                <CallMergeIcon fontSize="small" />
+                            </ListItemIcon>
+                            <ListItemText primary="Duplicates" />
                         </NavLinkButton>
                     </List>
                 </ExpandableNavItem>

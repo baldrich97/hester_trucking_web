@@ -21,7 +21,7 @@ const Table = ({jobs, week, rate, sums, revenue}: {jobs: CompleteJobs[], week: s
     return (
         <View style={styles.container}>
             <TableHeader week={week} rate={rate}/>
-            {jobs.map((job, index) => <View key={'daily-row-' + index.toString()}>
+            {jobs.filter((job) => (job.Loads ?? []).length > 0).map((job, index) => <View key={'daily-row-' + index.toString()}>
                 <TableRow job={job} week={week} rate={rate}/>
             </View>)}
             <TotalsRow sums={sums} revenue={revenue} rate={rate}/>

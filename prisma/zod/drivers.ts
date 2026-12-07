@@ -21,6 +21,10 @@ export const DriversModel = z.object({
   TIN: z.string().nullish(),
   CarrierID: z.number().int().nullish(),
   PayMethod: z.string().nullish(),
+  BankName: z.string().nullish(),
+  RoutingNumber: z.string().nullish(),
+  AccountNumber: z.string().nullish(),
+  AccountType: z.string().nullish(),
   Active: z.boolean(),
   LicenseExpiration: z.coerce.date().nullish(),
 })

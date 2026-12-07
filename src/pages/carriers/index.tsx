@@ -67,7 +67,7 @@ const CarriersIndex = ({
       </Grid2>
       <Divider flexItem orientation={"vertical"} sx={{ mr: "-1px" }} variant={"fullWidth"} />
       <Grid2 xs={4}>
-        <Carrier states={states} />
+        <Carrier states={states} onCreated={() => tableRef.current?.refresh()} />
       </Grid2>
     </Grid2>
   );

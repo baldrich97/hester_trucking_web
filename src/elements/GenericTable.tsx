@@ -831,9 +831,14 @@ function StaticGenericTable({
   const [showFilterModal, setShowFilterModal] = React.useState(false);
 
   const page = typeof controlledPage === "number" ? controlledPage : localPage;
-  const displayRows = rows ?? data ?? [];
-  const displayCount = rowCount ?? count ?? displayRows.length;
+  const allRows = rows ?? data ?? [];
+  const displayCount = rowCount ?? count ?? allRows.length;
   const safePage = clampPageIndex(page, displayCount);
+  /** Parent-managed tables already send one page. Client-only tables must slice. */
+  const displayRows =
+    typeof refreshData === "function"
+      ? allRows
+      : allRows.slice(safePage * ROWS_PER_PAGE, (safePage + 1) * ROWS_PER_PAGE);
 
   const notifyParent = (nextPage: number, nextOrderBy: string, nextOrder: "asc" | "desc") => {
     if (typeof refreshData === "function") {

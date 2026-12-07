@@ -1,6 +1,7 @@
 import {useMemo, useState} from "react";
 import {useRouter} from "next/router";
 import type {Dayjs} from "dayjs";
+import dayjs from "dayjs";
 import {toast} from "react-toastify";
 import type {CompleteFormOptions} from "../../prisma/zod";
 import {trpc} from "../utils/trpc";
@@ -44,6 +45,7 @@ export function useDriverFormFiling({
             setSelectedForm(null);
             setSelectedDriver(null);
             setSelectedDate(null);
+            setSelectedFiledDate(null);
             await router.replace(router.asPath);
         },
         onError: (err: unknown) => {
@@ -61,13 +63,19 @@ export function useDriverFormFiling({
     const [selectedForm, setSelectedForm] = useState<CompleteFormOptions | null>(null);
     const [selectedDriver, setSelectedDriver] = useState<DriverFormsDataType | null>(null);
     const [selectedDate, setSelectedDate] = useState<Dayjs | null>(null);
+    const [selectedFiledDate, setSelectedFiledDate] = useState<Dayjs | null>(null);
     const [filerName, setFilerName] = useState("");
 
     const isSaving = deleteDriverForm.isLoading || addDriverForm.isLoading;
 
     const expiryPreview = useMemo(
-        () => computeExpiryPreview(selectedForm, selectedDate ? selectedDate.toDate() : null),
-        [selectedDate, selectedForm],
+        () =>
+            computeExpiryPreview(
+                selectedForm,
+                selectedDate ? selectedDate.toDate() : null,
+                selectedFiledDate ? selectedFiledDate.toDate() : null,
+            ),
+        [selectedDate, selectedFiledDate, selectedForm],
     );
 
     const openFilingModal = (driver: DriverFormsDataType, form: CompleteFormOptions) => {
@@ -75,6 +83,7 @@ export function useDriverFormFiling({
         setSelectedDriver(driver);
         setSelectedForm(form);
         setSelectedDate(null);
+        setSelectedFiledDate(form.ExpiryCadence === "EXPIRATION_DATE" ? dayjs() : null);
         setFilerName("");
         setModalOpen(true);
     };
@@ -84,6 +93,7 @@ export function useDriverFormFiling({
         setSelectedDriver(null);
         setSelectedForm(null);
         setSelectedDate(null);
+        setSelectedFiledDate(null);
         setFilerName("");
     };
 
@@ -92,9 +102,15 @@ export function useDriverFormFiling({
         if (selectedForm === null || selectedDriver === null || selectedDate === null) {
             return;
         }
+        if (selectedForm.ExpiryCadence === "EXPIRATION_DATE" && !selectedFiledDate) {
+            return;
+        }
         toast.info("Submitting...", {autoClose: 2000});
         const pickedDate = dateOnlyLocalToUtcNoon(selectedDate.toDate());
-        const filedToday = dateOnlyLocalToUtcNoon(new Date());
+        const filedDate =
+            selectedForm.ExpiryCadence === "EXPIRATION_DATE" && selectedFiledDate
+                ? dateOnlyLocalToUtcNoon(selectedFiledDate.toDate())
+                : undefined;
         const basePayload =
             mode === "oo"
                 ? {
@@ -114,10 +130,7 @@ export function useDriverFormFiling({
                       CarrierID: null,
                       Filer: null,
                   };
-        const payload =
-            selectedForm.ExpiryCadence === "EXPIRATION_DATE" && filedToday
-                ? {...basePayload, FiledDate: filedToday}
-                : basePayload;
+        const payload = filedDate ? {...basePayload, FiledDate: filedDate} : basePayload;
         await addDriverForm.mutateAsync(payload);
         await router.replace(router.asPath);
         handleModalClose();
@@ -236,10 +249,12 @@ export function useDriverFormFiling({
         modalOpen,
         selectedForm,
         selectedDate,
+        selectedFiledDate,
         filerName,
         expiryPreview,
         isSaving,
         setSelectedDate,
+        setSelectedFiledDate,
         setFilerName,
         handleModalClose,
         handleDateSave,

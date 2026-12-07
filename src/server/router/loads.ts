@@ -9,7 +9,7 @@ import {
 } from "../../config/sourcesCutover";
 import {rematchLoadToJob} from "../loadRematch";
 import {buildLoadFilters} from "../loadListFilters";
-import {assertLoadsNotInvoiced, assertLoadsNotPaidOut, asArray, syncOpenSheetAmounts} from "../loadSheetSync";
+import {assertLoadsNotInvoiced, assertLoadsNotPaidOut, asArray, pruneEmptyOpenJobsAndWeeklies, syncOpenSheetAmounts} from "../loadSheetSync";
 import {syncLoadRelationalRecords} from "../loadRelationalSync";
 
 export {buildLoadFilters} from "../loadListFilters";
@@ -147,6 +147,7 @@ async function updateLoadAndRelations(
             loadIds: affectedLoadIds,
             jobIds: Array.from(new Set([...sourceJobIds, rematch.JobID])),
         });
+        await pruneEmptyOpenJobsAndWeeklies(ctx, sourceJobIds);
         const updated = await ctx.prisma.loads.findUnique({where: {ID}});
         return {data: updated, warnings: ctx.warnings};
     }
@@ -191,6 +192,7 @@ async function updateLoadAndRelations(
         loadIds: affectedLoadIds,
         jobIds: Array.from(new Set([...sourceJobIds, rematch.JobID])),
     });
+    await pruneEmptyOpenJobsAndWeeklies(ctx, sourceJobIds);
     return {ok: true, warnings: ctx.warnings};
 }
 
@@ -776,6 +778,7 @@ export const loadsRouter = createRouter()
 
             if (existing?.JobID) {
                 await syncOpenSheetAmounts(ctx, {jobIds: [existing.JobID]});
+                await pruneEmptyOpenJobsAndWeeklies(ctx, [existing.JobID]);
             }
 
             return true;

@@ -334,5 +334,49 @@ export const weekliesRouter = createRouter()
             }, data: data
         })
     },
+})
+.mutation("deleteUninvoiced", {
+    input: z.object({ID: z.number()}),
+    async resolve({ctx, input}) {
+        const weekly = await ctx.prisma.weeklies.findUnique({
+            where: {ID: input.ID},
+            include: {
+                Jobs: {
+                    include: {
+                        Loads: {
+                            where: {OR: [{Deleted: false}, {Deleted: null}]},
+                            select: {ID: true},
+                        },
+                    },
+                },
+            },
+        });
+        if (!weekly) {
+            throw new TRPCError({code: "NOT_FOUND", message: "Weekly not found."});
+        }
+        if (weekly.InvoiceID != null || weekly.Revenue != null) {
+            throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: "Closed or invoiced weeklies cannot be deleted.",
+            });
+        }
+        const jobs = weekly.Jobs ?? [];
+        if (jobs.some((job) => (job.Loads ?? []).length > 0)) {
+            throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: "This weekly still has loads. Move or delete those loads first.",
+            });
+        }
+        const paidOut = jobs.some((job) => job.PaidOut);
+        if (paidOut) {
+            throw new TRPCError({
+                code: "BAD_REQUEST",
+                message: "This weekly has paid-out jobs and cannot be deleted.",
+            });
+        }
+        await ctx.prisma.jobs.deleteMany({where: {WeeklyID: weekly.ID}});
+        await ctx.prisma.weeklies.delete({where: {ID: weekly.ID}});
+        return {ok: true};
+    },
 });
 

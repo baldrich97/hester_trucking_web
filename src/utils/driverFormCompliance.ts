@@ -245,7 +245,7 @@ export function truckOoVitalMissingReasons(t: Trucks | null | undefined): string
         reasons.push("Truck missing or deleted");
         return reasons;
     }
-    if (!t.Name?.trim()) reasons.push("Name");
+    if (!(t.TruckNumber?.trim() || t.Name?.trim())) reasons.push("Truck number");
     if (!t.VIN?.trim()) reasons.push("VIN");
     if (!t.LicensePlate?.trim()) reasons.push("License plate");
     if (!t.Make?.trim()) reasons.push("Make");
@@ -255,7 +255,7 @@ export function truckOoVitalMissingReasons(t: Trucks | null | undefined): string
     return reasons;
 }
 
-/** OO compliance: Name, VIN, plate, make, model, year, licensed state. */
+/** OO compliance: truck number, VIN, plate, make, model, year, licensed state. */
 export function truckOoVitalsOk(t: Trucks | null | undefined): boolean {
     return truckOoVitalMissingReasons(t).length === 0;
 }

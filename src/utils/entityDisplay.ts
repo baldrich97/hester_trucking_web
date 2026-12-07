@@ -8,12 +8,19 @@ export function formatDriverDisplayName(
     return base;
 }
 
-/** Truck-shaped object with optional `Active`. */
+/** Truck-shaped object with optional `Active`. Prefers Truck Number, then Name. */
 export function formatTruckDisplayName(
-    t: {Name?: string | null; Active?: boolean | null} | null | undefined,
+    t:
+        | {
+              TruckNumber?: string | null;
+              Name?: string | null;
+              Active?: boolean | null;
+          }
+        | null
+        | undefined,
 ): string {
     if (!t) return "N/A";
-    const base = (t.Name && t.Name.trim()) || "N/A";
+    const base = (t.TruckNumber && t.TruckNumber.trim()) || (t.Name && t.Name.trim()) || "N/A";
     if (t.Active === false) return `${base} - INACTIVE`;
     return base;
 }

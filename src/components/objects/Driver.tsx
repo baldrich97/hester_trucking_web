@@ -16,6 +16,7 @@ import {
     dateOnlyLocalToUtcNoon,
     parseDateOnlyFromJson,
 } from "../../utils/dateOnly";
+import {maskAccountNumber, resolveAccountNumber} from "../../utils/maskAccount";
 
 const defaultValues = {
     FirstName: '',
@@ -34,6 +35,10 @@ const defaultValues = {
     OwnerOperator: false,
     TIN: '',
     PayMethod: '',
+    BankName: '',
+    RoutingNumber: '',
+    AccountNumber: '',
+    AccountType: null as string | null,
     CarrierID: null as number | null,
     LicenseExpiration: null as Date | null,
     Active: true,
@@ -85,6 +90,7 @@ const Driver = ({
                       ...initialDriver,
                       DOB: parseDateOnlyFromJson(initialDriver.DOB),
                       LicenseExpiration: parseDateOnlyFromJson(initialDriver.LicenseExpiration),
+                      AccountNumber: maskAccountNumber(initialDriver.AccountNumber),
                   }
                 : defaultValues,
         [initialDriver],
@@ -111,6 +117,7 @@ const Driver = ({
                           LicenseExpiration: parseDateOnlyFromJson(
                               (data as DriversType).LicenseExpiration,
                           ),
+                          AccountNumber: maskAccountNumber((data as DriversType).AccountNumber),
                       }
                     : defaultValues,
             );
@@ -123,6 +130,13 @@ const Driver = ({
             ...data,
             DOB: dateOnlyLocalToUtcNoon(data.DOB),
             LicenseExpiration: dateOnlyLocalToUtcNoon(data.LicenseExpiration),
+            AccountNumber: resolveAccountNumber(
+                data.AccountNumber,
+                initialDriver?.AccountNumber,
+            ),
+            BankName: data.BankName?.trim() ? data.BankName.trim() : null,
+            RoutingNumber: data.RoutingNumber?.trim() ? data.RoutingNumber.trim() : null,
+            AccountType: data.AccountType?.trim() ? data.AccountType.trim() : null,
         };
         await addOrUpdateDriver.mutateAsync(payload);
         if (initialDriver && !skipRouteRefresh) {
@@ -164,6 +178,16 @@ const Driver = ({
         {name: 'HireDate', size: 4, label: 'Hire Date', required: false, type: 'textfield'},
         {name: "OwnerOperator", size: 4, required: false, type: "checkbox", disabled: false, label: 'O. Operator'},
         {name: 'PayMethod', size: 4, label: 'Pay method (e.g. D/D, Check)', required: false, type: 'textfield'},
+        {name: 'BankName', size: 4, label: 'Bank name', required: false, type: 'textfield'},
+        {name: 'RoutingNumber', size: 4, label: 'Routing number', required: false, type: 'textfield'},
+        {name: 'AccountNumber', size: 4, label: 'Account number', required: false, type: 'textfield'},
+        {
+            name: 'AccountType',
+            size: 4,
+            label: 'Account type',
+            required: false,
+            type: 'selectList',
+        },
         {
             name: 'CarrierID',
             size: 12,
@@ -180,6 +204,16 @@ const Driver = ({
         {
             key: 'CarrierID',
             data: carrierSelectData as Record<string, unknown>[],
+            optionValue: 'ID',
+            optionLabel: 'Name',
+        },
+        {
+            key: 'AccountType',
+            data: [
+                {ID: '', Name: '(None)'},
+                {ID: 'checking', Name: 'Checking'},
+                {ID: 'savings', Name: 'Savings'},
+            ],
             optionValue: 'ID',
             optionLabel: 'Name',
         },

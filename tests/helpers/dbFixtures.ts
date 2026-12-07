@@ -443,6 +443,7 @@ export async function createTestTruck(
     const truck = await prisma.trucks.create({
         data: {
             Name: `${TEST_NAME_PREFIX} Truck-${token}`,
+            TruckNumber: `${TEST_NAME_PREFIX} Truck-${token}`,
             Active: options?.active ?? true,
             Deleted: false,
         },

@@ -19,6 +19,7 @@ import FormControl from "@mui/material/FormControl";
 import InputLabel from "@mui/material/InputLabel";
 import Tooltip from "@mui/material/Tooltip";
 import IconButton from "@mui/material/IconButton";
+import Chip from "@mui/material/Chip";
 import CloseIcon from "@mui/icons-material/Close";
 import {toast} from "react-toastify";
 import {confirmDestructive} from "../../utils/appConfirm";
@@ -83,6 +84,16 @@ function RowEditor({row, onSaved}: {row: FormOptionsRow; onSaved: () => void}) {
         };
 
     const pdfLocked = draft.W2Required || draft.OORequired;
+    const dirty =
+        draft.W2Visible !== row.W2Visible ||
+        draft.OOVisible !== row.OOVisible ||
+        draft.W2Required !== row.W2Required ||
+        draft.OORequired !== row.OORequired ||
+        draft.FleetWide !== row.FleetWide ||
+        draft.ExpiryCadence !== row.ExpiryCadence ||
+        draft.ValidityMonths !== row.ValidityMonths ||
+        (draft.PdfColumnLabel ?? "") !== (row.PdfColumnLabel ?? "") ||
+        Boolean(draft.IncludeInPdf) !== Boolean(row.IncludeInPdf);
 
     const setRequired =
         (key: "W2Required" | "OORequired") => (value: boolean) => {
@@ -204,6 +215,7 @@ function RowEditor({row, onSaved}: {row: FormOptionsRow; onSaved: () => void}) {
             </TableCell>
             <TableCell>
                 <Box sx={{display: "flex", gap: 0.5, alignItems: "center"}}>
+                    {dirty ? <Chip size="small" label="Unsaved" color="warning" /> : null}
                     <Button
                         size="small"
                         variant="contained"

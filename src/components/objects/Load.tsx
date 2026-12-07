@@ -844,7 +844,7 @@ function Load({
             key: "TruckID",
             data: [],
             optionValue: "ID",
-            optionLabel: "Name+|+Notes",
+            optionLabel: "DisplayName+|+Notes",
             defaultValue: inlineDefaultIds.TruckID,
         },
         {

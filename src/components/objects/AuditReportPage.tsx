@@ -10,12 +10,17 @@ import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import TablePagination from "@mui/material/TablePagination";
+import Collapse from "@mui/material/Collapse";
+import IconButton from "@mui/material/IconButton";
+import CircularProgress from "@mui/material/CircularProgress";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
 import BasicAutocomplete from "../../elements/Autocomplete";
 import {trpc} from "../../utils/trpc";
-import {TableColumnsType, TableColumnOverridesType} from "../../utils/types";
-import GenericTable from "../../elements/GenericTable";
 import {toast} from "react-toastify";
 import {useSourcesCutover} from "../../hooks/useSourcesCutover";
+import {groupReportRowsByLoadType} from "../../utils/reportLoadGroups";
 
 type Mode = "source" | "customer";
 
@@ -54,18 +59,7 @@ type ReportPayload = {
     };
 };
 
-const baseReportColumns: TableColumnsType = [
-    {name: "StartDate", as: "Date"},
-    {name: "TicketNumber", as: "Ticket #"},
-    {name: "LoadType", as: "Load Type"},
-    {name: "Weight", as: "Tonnage"},
-    {name: "TotalRate", as: "Rate"},
-    {name: "TotalAmount", as: "Amount"},
-    {name: "Customer", as: "Customer"},
-    {name: "DeliveryLocation", as: "To / Delivery"},
-];
-
-const reportOverrides: TableColumnOverridesType = [{name: "StartDate", type: "date"}];
+const TICKETS_PER_GROUP_PAGE = 10;
 
 function formatDateInput(date: Date): string {
     return date.toISOString().split("T")[0] ?? "";
@@ -94,6 +88,99 @@ function formatCurrency(value: number): string {
     return `$${(Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2)}`;
 }
 
+function formatTonnage(value: number): string {
+    return String(Math.round((value + Number.EPSILON) * 100) / 100);
+}
+
+function formatTicketDate(value: Date): string {
+    return new Date(value).toLocaleDateString("en-US", {timeZone: "UTC"});
+}
+
+const LoadTypeGroupRow = ({
+    group,
+    showSource,
+}: {
+    group: ReturnType<typeof groupReportRowsByLoadType<ReportRow>>[number];
+    showSource: boolean;
+}) => {
+    const [open, setOpen] = useState(false);
+    const [page, setPage] = useState(0);
+    const pagedRows = group.rows.slice(page * TICKETS_PER_GROUP_PAGE, (page + 1) * TICKETS_PER_GROUP_PAGE);
+    const colCount = showSource ? 8 : 7;
+
+    return (
+        <>
+            <TableRow sx={{backgroundColor: "#f5f5f5"}}>
+                <TableCell padding="none" sx={{width: 48}}>
+                    <IconButton
+                        aria-label={open ? `Collapse ${group.loadType}` : `Expand ${group.loadType}`}
+                        size="small"
+                        onClick={() => setOpen((prev) => !prev)}
+                    >
+                        {open ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
+                    </IconButton>
+                </TableCell>
+                <TableCell>{group.loadType}</TableCell>
+                <TableCell align="right">{group.totalLoads}</TableCell>
+                <TableCell align="right">{formatTonnage(group.totalTonnage)}</TableCell>
+                <TableCell align="right">{formatCurrency(group.totalAmount)}</TableCell>
+            </TableRow>
+            <TableRow>
+                <TableCell style={{paddingBottom: 0, paddingTop: 0}} colSpan={5}>
+                    <Collapse in={open} timeout="auto" unmountOnExit>
+                        <Box sx={{margin: 1}}>
+                            <Table size="small">
+                                <TableHead>
+                                    <TableRow>
+                                        <TableCell>Date</TableCell>
+                                        <TableCell>Ticket #</TableCell>
+                                        {showSource ? <TableCell>Source</TableCell> : null}
+                                        <TableCell align="right">Tonnage</TableCell>
+                                        <TableCell align="right">Rate</TableCell>
+                                        <TableCell align="right">Amount</TableCell>
+                                        <TableCell>Customer</TableCell>
+                                        <TableCell>To / Delivery</TableCell>
+                                    </TableRow>
+                                </TableHead>
+                                <TableBody>
+                                    {pagedRows.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={colCount}>No tickets in this load type.</TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        pagedRows.map((row) => (
+                                            <TableRow key={row.ID}>
+                                                <TableCell>{formatTicketDate(row.StartDate)}</TableCell>
+                                                <TableCell>{row.TicketNumber}</TableCell>
+                                                {showSource ? <TableCell>{row.Source ?? ""}</TableCell> : null}
+                                                <TableCell align="right">{formatTonnage(row.Weight)}</TableCell>
+                                                <TableCell align="right">{formatCurrency(row.TotalRate)}</TableCell>
+                                                <TableCell align="right">{formatCurrency(row.TotalAmount)}</TableCell>
+                                                <TableCell>{row.Customer}</TableCell>
+                                                <TableCell>{row.DeliveryLocation}</TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                            </Table>
+                            {group.rows.length > TICKETS_PER_GROUP_PAGE ? (
+                                <TablePagination
+                                    component="div"
+                                    rowsPerPageOptions={[TICKETS_PER_GROUP_PAGE]}
+                                    count={group.rows.length}
+                                    rowsPerPage={TICKETS_PER_GROUP_PAGE}
+                                    page={page}
+                                    onPageChange={(_event, nextPage) => setPage(nextPage)}
+                                />
+                            ) : null}
+                        </Box>
+                    </Collapse>
+                </TableCell>
+            </TableRow>
+        </>
+    );
+};
+
 const AuditReportPage = ({mode}: {mode: Mode}) => {
     const {active: cutoverActive} = useSourcesCutover();
     const now = useMemo(() => new Date(), []);
@@ -108,7 +195,7 @@ const AuditReportPage = ({mode}: {mode: Mode}) => {
         ? ["reports.sourceAudit", {sourceId: entityId, startDate: new Date(startDate), endDate: new Date(endDate)}]
         : ["reports.customerAudit", {customerId: entityId, startDate: new Date(startDate), endDate: new Date(endDate)}];
 
-    trpc.useQuery(queryKey as any, {
+    const {isFetching, data} = trpc.useQuery(queryKey as any, {
         enabled: shouldRun && entityId > 0,
         refetchOnWindowFocus: false,
         onSuccess(data) {
@@ -120,6 +207,7 @@ const AuditReportPage = ({mode}: {mode: Mode}) => {
             setShouldRun(false);
         },
     });
+    const shownReport = report ?? (data as ReportPayload | undefined) ?? null;
 
     const runReport = () => {
         if (!entityId) {
@@ -141,11 +229,11 @@ const AuditReportPage = ({mode}: {mode: Mode}) => {
     };
 
     const downloadPdf = () => {
-        if (!report) {
+        if (!shownReport) {
             toast("Run a report first.", {autoClose: 2000, type: "warning"});
             return;
         }
-        const name = mode === "source" ? report.source?.Name : report.customer?.Name;
+        const name = mode === "source" ? shownReport.source?.Name : shownReport.customer?.Name;
         toast("Generating PDF...", {autoClose: 2000, type: "info"});
         const element = document.createElement("a");
         element.href =
@@ -158,30 +246,21 @@ const AuditReportPage = ({mode}: {mode: Mode}) => {
         document.body.removeChild(element);
     };
 
-    const reportColumns = useMemo<TableColumnsType>(() => {
-        if (mode !== "customer") {
-            return baseReportColumns;
-        }
-        const cols = [...baseReportColumns];
-        cols.splice(3, 0, {name: "Source", as: "Source"});
-        return cols;
-    }, [mode]);
-
-    const displayRows = useMemo(
+    const groups = useMemo(
         () =>
-            (report?.rows ?? []).map((row) => ({
-                ...row,
-                TotalRate: formatCurrency(row.TotalRate),
-                TotalAmount: formatCurrency(row.TotalAmount),
-            })),
-        [report],
+            groupReportRowsByLoadType(
+                shownReport?.rows ?? [],
+                shownReport?.summary.byLoadType.map((row) => row.loadType),
+            ),
+        [shownReport],
     );
 
-    const entityName = mode === "source" ? report?.source?.Name : report?.customer?.Name;
+    const entityName = mode === "source" ? shownReport?.source?.Name : shownReport?.customer?.Name;
     const entityLabel = mode === "source" ? "Source" : "Customer";
     const autoLabel = mode === "source" ? "Source" : "Customer";
     const autoQuery = mode === "source" ? "sources" : "customers";
     const autoOptionLabel = mode === "source" ? "Name" : "Name+|+Street+,+City";
+    const showSource = mode === "customer";
 
     if (!cutoverActive) {
         return (
@@ -217,48 +296,76 @@ const AuditReportPage = ({mode}: {mode: Mode}) => {
                 <Grid2 xs={12} md={2}>
                     <TextField label="End Date" type="date" size="small" fullWidth InputLabelProps={{shrink: true}} value={endDate} onChange={(e) => setEndDate(e.currentTarget.value)} />
                 </Grid2>
-                <Grid2 xs={12} md={4} sx={{display: "flex", gap: 1}}>
+                <Grid2 xs={12} md={4} sx={{display: "flex", gap: 1, flexWrap: "wrap"}}>
                     <Button variant="outlined" onClick={() => applyPreset("month")}>Month</Button>
                     <Button variant="outlined" onClick={() => applyPreset("quarter")}>Quarter</Button>
                     <Button variant="outlined" onClick={() => applyPreset("year")}>Year</Button>
-                    <Button variant="contained" onClick={runReport}>Run Report</Button>
-                    <Button variant="outlined" onClick={downloadPdf} disabled={!report}>Download PDF</Button>
+                    <Button variant="contained" onClick={runReport} disabled={isFetching}>
+                        {isFetching ? "Running..." : "Run Report"}
+                    </Button>
+                    <Button variant="outlined" onClick={downloadPdf} disabled={!shownReport || isFetching}>Download PDF</Button>
                 </Grid2>
             </Grid2>
 
-            {report ? (
-                <>
-                    <Typography variant="h6" sx={{mb: 1}}>{entityLabel}: {entityName ?? "Unknown"}</Typography>
-                    <Grid2 container spacing={2}>
-                        <Grid2 xs={12} md={4}><Box sx={{p: 2, border: "1px solid #ddd", borderRadius: 1}}><Typography variant="subtitle2">Total Loads</Typography><Typography variant="h6">{report.summary.totalLoads}</Typography></Box></Grid2>
-                        <Grid2 xs={12} md={4}><Box sx={{p: 2, border: "1px solid #ddd", borderRadius: 1}}><Typography variant="subtitle2">Total Tonnage</Typography><Typography variant="h6">{Math.round((report.summary.totalTonnage + Number.EPSILON) * 100) / 100}</Typography></Box></Grid2>
-                        <Grid2 xs={12} md={4}><Box sx={{p: 2, border: "1px solid #ddd", borderRadius: 1}}><Typography variant="subtitle2">Total Amount</Typography><Typography variant="h6">{formatCurrency(report.summary.totalAmount)}</Typography></Box></Grid2>
-                    </Grid2>
-                    <Divider sx={{my: 2}} />
-                    <Typography variant="h6" sx={{mb: 1}}>Subtotals by Load Type</Typography>
-                    <Table size="small" sx={{mb: 2}}>
-                        <TableHead><TableRow><TableCell>Load Type</TableCell><TableCell align="right">Loads</TableCell><TableCell align="right">Tonnage</TableCell><TableCell align="right">Amount</TableCell></TableRow></TableHead>
-                        <TableBody>
-                            {report.summary.byLoadType.length === 0 ? (
-                                <TableRow><TableCell colSpan={4}>No rows found for this filter.</TableCell></TableRow>
-                            ) : (
-                                report.summary.byLoadType.map((row) => (
-                                    <TableRow key={`summary-${row.loadType}`}>
-                                        <TableCell>{row.loadType}</TableCell>
-                                        <TableCell align="right">{row.totalLoads}</TableCell>
-                                        <TableCell align="right">{Math.round((row.totalTonnage + Number.EPSILON) * 100) / 100}</TableCell>
-                                        <TableCell align="right">{formatCurrency(row.totalAmount)}</TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
-                    <Typography variant="h6" sx={{mb: 1}}>Detailed Rows</Typography>
-                    <GenericTable rows={displayRows} rowCount={displayRows.length} columns={reportColumns} overrides={reportOverrides} />
-                </>
-            ) : (
-                <Typography variant="body2" color="text.secondary">Run a report to view totals and detailed load rows.</Typography>
-            )}
+            <Box sx={{position: "relative", minHeight: isFetching && !shownReport ? 160 : undefined}}>
+                {isFetching ? (
+                    <Box
+                        sx={{
+                            position: shownReport ? "absolute" : "relative",
+                            inset: shownReport ? 0 : undefined,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 1,
+                            py: shownReport ? 0 : 6,
+                            zIndex: 1,
+                            pointerEvents: "none",
+                            bgcolor: shownReport ? "rgba(255,255,255,0.65)" : "transparent",
+                        }}
+                    >
+                        <CircularProgress size={28} aria-label="Loading report" />
+                        <Typography variant="body2">Loading report...</Typography>
+                    </Box>
+                ) : null}
+
+                {shownReport ? (
+                    <>
+                        <Typography variant="h6" sx={{mb: 1}}>{entityLabel}: {entityName ?? "Unknown"}</Typography>
+                        <Grid2 container spacing={2}>
+                            <Grid2 xs={12} md={4}><Box sx={{p: 2, border: "1px solid #ddd", borderRadius: 1}}><Typography variant="subtitle2">Total Loads</Typography><Typography variant="h6">{shownReport.summary.totalLoads}</Typography></Box></Grid2>
+                            <Grid2 xs={12} md={4}><Box sx={{p: 2, border: "1px solid #ddd", borderRadius: 1}}><Typography variant="subtitle2">Total Tonnage</Typography><Typography variant="h6">{formatTonnage(shownReport.summary.totalTonnage)}</Typography></Box></Grid2>
+                            <Grid2 xs={12} md={4}><Box sx={{p: 2, border: "1px solid #ddd", borderRadius: 1}}><Typography variant="subtitle2">Total Amount</Typography><Typography variant="h6">{formatCurrency(shownReport.summary.totalAmount)}</Typography></Box></Grid2>
+                        </Grid2>
+                        <Divider sx={{my: 2}} />
+                        <Typography variant="h6" sx={{mb: 1}}>Loads by type</Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{mb: 1}}>
+                            Expand a load type to see tickets. Only the open group is rendered, 10 tickets at a time.
+                        </Typography>
+                        <Table size="small">
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell />
+                                    <TableCell>Load Type</TableCell>
+                                    <TableCell align="right">Loads</TableCell>
+                                    <TableCell align="right">Tonnage</TableCell>
+                                    <TableCell align="right">Amount</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {groups.length === 0 ? (
+                                    <TableRow><TableCell colSpan={5}>No rows found for this filter.</TableCell></TableRow>
+                                ) : (
+                                    groups.map((group) => (
+                                        <LoadTypeGroupRow key={group.loadType} group={group} showSource={showSource} />
+                                    ))
+                                )}
+                            </TableBody>
+                        </Table>
+                    </>
+                ) : !isFetching ? (
+                    <Typography variant="body2" color="text.secondary">Run a report to view totals and detailed load rows.</Typography>
+                ) : null}
+            </Box>
         </Box>
     );
 };

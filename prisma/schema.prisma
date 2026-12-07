@@ -106,6 +106,10 @@ model Drivers {
   TIN               String?        @db.VarChar(255)
   CarrierID         Int?
   PayMethod         String?        @db.VarChar(50)
+  BankName          String?        @db.VarChar(255)
+  RoutingNumber     String?        @db.VarChar(20)
+  AccountNumber     String?        @db.VarChar(50)
+  AccountType       String?        @db.VarChar(20)
   Active            Boolean        @default(true)
   /// @zod.custom(z.coerce.date())
   LicenseExpiration DateTime?      @db.Date

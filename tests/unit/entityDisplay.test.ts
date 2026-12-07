@@ -17,6 +17,7 @@ describe("entityDisplay", () => {
 
     it("formats truck name", () => {
         expect(formatTruckDisplayName({Name: "Truck 12"})).toBe("Truck 12");
+        expect(formatTruckDisplayName({TruckNumber: "44", Name: "Old Name"})).toBe("44");
     });
 
     it("returns N/A for null", () => {

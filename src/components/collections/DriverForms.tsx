@@ -776,11 +776,13 @@ const Driver_Forms = ({
         mode={mode}
         selectedForm={filing.selectedForm}
         selectedDate={filing.selectedDate}
+        selectedFiledDate={filing.selectedFiledDate}
         filerName={filing.filerName}
         expiryPreview={filing.expiryPreview}
         isSaving={filing.isSaving}
         onClose={filing.handleModalClose}
         onDateChange={filing.setSelectedDate}
+        onFiledDateChange={filing.setSelectedFiledDate}
         onFilerChange={filing.setFilerName}
         onSave={filing.handleDateSave}
       />

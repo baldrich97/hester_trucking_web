@@ -164,3 +164,68 @@ export async function syncOpenSheetAmounts(ctx: any, options: SyncOpenSheetAmoun
         });
     }
 }
+
+/**
+ * After rematch/delete: drop empty unpaid jobs and open weeklies that have no remaining loads.
+ * Never touches paid-out jobs or invoiced/closed weeklies.
+ */
+export async function pruneEmptyOpenJobsAndWeeklies(ctx: any, jobIds: number[]): Promise<void> {
+    const uniqueJobIds = Array.from(new Set(jobIds.filter((id) => typeof id === "number" && id > 0)));
+    const weeklyIds = new Set<number>();
+
+    for (const jobId of uniqueJobIds) {
+        const job = await ctx.prisma.jobs.findUnique({
+            where: {ID: jobId},
+            include: {
+                Loads: {where: activeLoadWhere, select: {ID: true}},
+            },
+        });
+        if (!job) {
+            continue;
+        }
+        weeklyIds.add(job.WeeklyID);
+        if (job.PaidOut || job.TruckingRevenue != null || job.CompanyRevenue != null) {
+            continue;
+        }
+        if ((job.Loads ?? []).length > 0) {
+            continue;
+        }
+        await ctx.prisma.jobs.delete({where: {ID: jobId}});
+    }
+
+    for (const weeklyId of weeklyIds) {
+        const weekly = await ctx.prisma.weeklies.findUnique({
+            where: {ID: weeklyId},
+            include: {
+                Jobs: {
+                    include: {
+                        Loads: {where: activeLoadWhere, select: {ID: true}},
+                    },
+                },
+            },
+        });
+        if (!weekly || weekly.InvoiceID != null || weekly.Revenue != null) {
+            continue;
+        }
+
+        const remainingJobs = asArray(weekly.Jobs) as Array<{
+            ID: number;
+            PaidOut: boolean;
+            Loads?: Array<{ID: number}>;
+        }>;
+        if (remainingJobs.some((job) => (job.Loads ?? []).length > 0)) {
+            continue;
+        }
+
+        for (const job of remainingJobs) {
+            if (!job.PaidOut) {
+                await ctx.prisma.jobs.delete({where: {ID: job.ID}});
+            }
+        }
+
+        const leftoverJobs = await ctx.prisma.jobs.count({where: {WeeklyID: weeklyId}});
+        if (leftoverJobs === 0) {
+            await ctx.prisma.weeklies.delete({where: {ID: weeklyId}});
+        }
+    }
+}

@@ -184,11 +184,18 @@ export function computeDriverFormsIssueCount(
     return count;
 }
 
+function licenseDateKey(value: Dayjs | Date | null | undefined): string {
+    if (!value) return "";
+    const d = dayjs(value);
+    return d.isValid() ? d.format("YYYY-MM-DD") : "";
+}
+
 function DriverLicenseCard({driver}: {driver: DriverFormsDataType}) {
     const router = useRouter();
     const parsed = parseDateOnlyFromJson(driver.LicenseExpiration);
     const [editDate, setEditDate] = useState<Dayjs | null>(parsed ? dayjs(parsed) : null);
     const status = licenseStatus(parsed);
+    const licenseDirty = licenseDateKey(editDate) !== licenseDateKey(parsed);
 
     const updateDriver = trpc.useMutation("drivers.post", {
         async onSuccess() {
@@ -211,6 +218,9 @@ function DriverLicenseCard({driver}: {driver: DriverFormsDataType}) {
             <Box sx={{display: "flex", alignItems: "center", gap: 1, mb: 1}}>
                 <Typography variant="h6">CDL / License</Typography>
                 <Chip size="small" label={status.label} color={status.color} variant="outlined" />
+                {licenseDirty ? (
+                    <Chip size="small" label="Unsaved" color="warning" />
+                ) : null}
             </Box>
             <Typography variant="body2" color="text.secondary" sx={{mb: 2}}>
                 Driver license expiration is tracked alongside compliance forms.
@@ -657,11 +667,13 @@ export default function DriverProfileForms({
                 mode={mode}
                 selectedForm={filing.selectedForm}
                 selectedDate={filing.selectedDate}
+                selectedFiledDate={filing.selectedFiledDate}
                 filerName={filing.filerName}
                 expiryPreview={filing.expiryPreview}
                 isSaving={filing.isSaving}
                 onClose={filing.handleModalClose}
                 onDateChange={filing.setSelectedDate}
+                onFiledDateChange={filing.setSelectedFiledDate}
                 onFilerChange={filing.setFilerName}
                 onSave={filing.handleDateSave}
             />

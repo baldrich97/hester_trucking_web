@@ -64,6 +64,7 @@ export type ExpiryPreview = {title: string; detail: string};
 export function computeExpiryPreview(
     selectedForm: CompleteFormOptions | null,
     selectedDate: Date | null,
+    filedDate?: Date | null,
 ): ExpiryPreview | null {
     if (!selectedForm) return null;
     const cadence = selectedForm.ExpiryCadence;
@@ -111,7 +112,7 @@ export function computeExpiryPreview(
         case "EXPIRATION_DATE":
             return {
                 title: "Explicit expiration date",
-                detail: `Filed ${fmtDate(new Date())} (today). Expires on ${fmtDate(picked)}.`,
+                detail: `Filed ${fmtDate(filedDate ?? new Date())}. Expires on ${fmtDate(picked)}.`,
             };
         case "CALENDAR_YEAR": {
             const expires = new Date(picked.getFullYear() + 1, 0, 1);

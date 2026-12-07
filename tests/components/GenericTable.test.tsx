@@ -109,6 +109,28 @@ describe("GenericTable", () => {
         expect(refreshData).toHaveBeenCalledWith(0, "ID", "desc");
     });
 
+    it("paginates client-side when refreshData is not provided", () => {
+        const manyRows = Array.from({length: 12}, (_, i) => ({
+            ID: i + 1,
+            TicketNumber: 1000 + i,
+            Customers: {Name: `C${i}`, ID: i + 1},
+        }));
+        render(
+            <GenericTable
+                rows={manyRows}
+                columns={[...columns]}
+                overrides={[...overrides]}
+                rowCount={12}
+            />,
+        );
+        expect(screen.getByText("1000")).toBeInTheDocument();
+        expect(screen.queryByText("1010")).not.toBeInTheDocument();
+        const next = screen.getByLabelText("next page");
+        fireEvent.click(next);
+        expect(screen.getByText("1010")).toBeInTheDocument();
+        expect(screen.queryByText("1000")).not.toBeInTheDocument();
+    });
+
     it("does not emit /loads/undefined when a row has no id", () => {
         render(
             <GenericTable

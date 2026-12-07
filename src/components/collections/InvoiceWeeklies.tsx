@@ -159,6 +159,10 @@ function EnhancedTableHead(props: EnhancedTableProps) {
                         </TableSortLabel>
                     </TableCell>
                 ))}
+                <TableCell align="right" size="small" sx={{width: 128, whiteSpace: "nowrap"}}>
+                    Weekly
+                </TableCell>
+                <TableCell size="small" sx={{width: 48}} />
             </TableRow>
         </TableHead>
     );
@@ -261,7 +265,7 @@ function Row(props: {
                 <TableCell align="left" padding="normal" size={"small"}>
                     {Math.round((row.Revenue ?? Number.EPSILON) * 100) / 100}
                 </TableCell>
-                <TableCell align="right" padding="none" size={"small"}>
+                <TableCell align="right" padding="normal" size={"small"} sx={{whiteSpace: "nowrap", minWidth: 120}}>
                     <NextLink
                         href={{
                             pathname: "/weeklies",
@@ -277,7 +281,7 @@ function Row(props: {
                             color="primary"
                             variant="contained"
                             size="small"
-                            sx={tableContainedNavButtonSx}
+                            sx={{...tableContainedNavButtonSx, minWidth: 108, px: 1.5, fontSize: 13, whiteSpace: "nowrap"}}
                         >
                             To weekly
                         </Button>

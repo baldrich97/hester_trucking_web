@@ -11,11 +11,13 @@ type DriverFormFilingModalProps = {
     mode: "w2" | "oo";
     selectedForm: CompleteFormOptions | null;
     selectedDate: Dayjs | null;
+    selectedFiledDate?: Dayjs | null;
     filerName: string;
     expiryPreview: ExpiryPreview | null;
     isSaving: boolean;
     onClose: () => void;
     onDateChange: (value: Dayjs | null) => void;
+    onFiledDateChange?: (value: Dayjs | null) => void;
     onFilerChange: (value: string) => void;
     onSave: () => void;
 };
@@ -25,11 +27,13 @@ export default function DriverFormFilingModal({
     mode,
     selectedForm,
     selectedDate,
+    selectedFiledDate,
     filerName,
     expiryPreview,
     isSaving,
     onClose,
     onDateChange,
+    onFiledDateChange,
     onFilerChange,
     onSave,
 }: DriverFormFilingModalProps) {
@@ -41,7 +45,7 @@ export default function DriverFormFilingModal({
                     backgroundColor: "background.paper",
                     borderRadius: 2,
                     boxShadow: 24,
-                    width: mode === "oo" ? 400 : 320,
+                    width: mode === "oo" || selectedForm?.ExpiryCadence === "EXPIRATION_DATE" ? 400 : 320,
                     mx: "auto",
                     mt: "15%",
                     display: "flex",
@@ -53,6 +57,14 @@ export default function DriverFormFilingModal({
                     {selectedForm ? modalTitleForCadence(selectedForm.ExpiryCadence) : "Set date"}
                 </Typography>
 
+                {selectedForm?.ExpiryCadence === "EXPIRATION_DATE" ? (
+                    <DatePicker
+                        label="Filed date"
+                        value={selectedFiledDate ?? null}
+                        onChange={(newValue) => onFiledDateChange?.(newValue)}
+                        renderInput={(params) => <TextField {...params} />}
+                    />
+                ) : null}
                 <DatePicker
                     label={
                         selectedForm?.ExpiryCadence === "EXPIRATION_DATE"
@@ -98,7 +110,11 @@ export default function DriverFormFilingModal({
                         color="primary"
                         variant="contained"
                         onClick={onSave}
-                        disabled={!selectedDate || isSaving}
+                        disabled={
+                            !selectedDate ||
+                            isSaving ||
+                            (selectedForm?.ExpiryCadence === "EXPIRATION_DATE" && !selectedFiledDate)
+                        }
                     >
                         Save
                     </Button>

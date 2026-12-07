@@ -1,5 +1,6 @@
 import React from "react";
 import {Document, Font, Page, StyleSheet, Text, View} from "@react-pdf/renderer";
+import {groupReportRowsByLoadType} from "../../utils/reportLoadGroups";
 
 type ReportRow = {
     ID: number;
@@ -177,37 +178,33 @@ const SourceReportPrintable = ({
                     )}
                 </View>
 
-                <Text style={styles.sectionTitle}>Detailed Rows</Text>
-                <View style={styles.table}>
-                    <View style={[styles.row, styles.headerRow]}>
-                        <Text style={[styles.cell, {width: "10%"}]}>Date</Text>
-                        <Text style={[styles.cell, {width: "9%"}]}>Ticket #</Text>
-                        <Text style={[styles.cell, {width: "18%"}]}>Load Type</Text>
-                        <Text style={[styles.cell, styles.alignRight, {width: "10%"}]}>Tonnage</Text>
-                        <Text style={[styles.cell, styles.alignRight, {width: "10%"}]}>Rate</Text>
-                        <Text style={[styles.cell, styles.alignRight, {width: "10%"}]}>Amount</Text>
-                        <Text style={[styles.cell, {width: "18%"}]}>Customer</Text>
-                        <Text style={[styles.cell, styles.cellLast, {width: "15%"}]}>To / Delivery</Text>
-                    </View>
-                    {rows.length === 0 ? (
-                        <View style={styles.row}>
-                            <Text style={[styles.cell, styles.cellLast, {width: "100%"}]}>No rows found for this filter.</Text>
-                        </View>
-                    ) : (
-                        rows.map((item, index) => (
-                            <View style={styles.row} key={`detail-row-${index}`} wrap={false}>
-                                <Text style={[styles.cell, {width: "10%"}]}>{new Date(item.StartDate).toLocaleDateString("en-US", {timeZone: "UTC"})}</Text>
-                                <Text style={[styles.cell, {width: "9%"}]}>{item.TicketNumber}</Text>
-                                <Text style={[styles.cell, {width: "18%"}]}>{item.LoadType}</Text>
-                                <Text style={[styles.cell, styles.alignRight, {width: "10%"}]}>{number(item.Weight)}</Text>
-                                <Text style={[styles.cell, styles.alignRight, {width: "10%"}]}>{money(item.TotalRate)}</Text>
-                                <Text style={[styles.cell, styles.alignRight, {width: "10%"}]}>{money(item.TotalAmount)}</Text>
-                                <Text style={[styles.cell, {width: "18%"}]}>{item.Customer}</Text>
-                                <Text style={[styles.cell, styles.cellLast, {width: "15%"}]}>{item.DeliveryLocation}</Text>
+                {groupReportRowsByLoadType(rows, summary.byLoadType.map((item) => item.loadType)).map((group) => (
+                    <View key={`group-${group.loadType}`} wrap={false}>
+                        <Text style={styles.sectionTitle}>{group.loadType} ({group.totalLoads})</Text>
+                        <View style={styles.table}>
+                            <View style={[styles.row, styles.headerRow]}>
+                                <Text style={[styles.cell, {width: "12%"}]}>Date</Text>
+                                <Text style={[styles.cell, {width: "10%"}]}>Ticket #</Text>
+                                <Text style={[styles.cell, styles.alignRight, {width: "12%"}]}>Tonnage</Text>
+                                <Text style={[styles.cell, styles.alignRight, {width: "12%"}]}>Rate</Text>
+                                <Text style={[styles.cell, styles.alignRight, {width: "12%"}]}>Amount</Text>
+                                <Text style={[styles.cell, {width: "22%"}]}>Customer</Text>
+                                <Text style={[styles.cell, styles.cellLast, {width: "20%"}]}>To / Delivery</Text>
                             </View>
-                        ))
-                    )}
-                </View>
+                            {group.rows.map((item, index) => (
+                                <View style={styles.row} key={`detail-row-${group.loadType}-${index}`} wrap={false}>
+                                    <Text style={[styles.cell, {width: "12%"}]}>{new Date(item.StartDate).toLocaleDateString("en-US", {timeZone: "UTC"})}</Text>
+                                    <Text style={[styles.cell, {width: "10%"}]}>{item.TicketNumber}</Text>
+                                    <Text style={[styles.cell, styles.alignRight, {width: "12%"}]}>{number(item.Weight)}</Text>
+                                    <Text style={[styles.cell, styles.alignRight, {width: "12%"}]}>{money(item.TotalRate)}</Text>
+                                    <Text style={[styles.cell, styles.alignRight, {width: "12%"}]}>{money(item.TotalAmount)}</Text>
+                                    <Text style={[styles.cell, {width: "22%"}]}>{item.Customer}</Text>
+                                    <Text style={[styles.cell, styles.cellLast, {width: "20%"}]}>{item.DeliveryLocation}</Text>
+                                </View>
+                            ))}
+                        </View>
+                    </View>
+                ))}
             </Page>
         </Document>
     );

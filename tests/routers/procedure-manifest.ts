@@ -45,8 +45,10 @@ export const ALL_PROCEDURES: ProcedureCase[] = [
     q("trucks.getAll"),
     q("trucks.get", {ID: 1}),
     q("trucks.search", {search: "a"}),
+    q("trucks.searchPage", {page: 0}),
     m("trucks.put", {Name: "[TEST] Truck", Active: true}),
     m("trucks.post", {ID: 1, Name: "[TEST] Truck", Active: true}),
+    m("trucks.softDelete", {ID: 1}),
 
     // drivers
     q("drivers.getAll"),
@@ -163,6 +165,7 @@ export const ALL_PROCEDURES: ProcedureCase[] = [
     m("weeklies.post", {ID: 1, Week: week, CustomerID: 1, LoadTypeID: 116, DeliveryLocationID: 1}),
     m("weeklies.postClosed", {ID: 1}),
     m("weeklies.postReopen", {ID: 1}),
+    m("weeklies.deleteUninvoiced", {ID: 1}),
 
     // jobs
     q("jobs.getAll"),
@@ -234,4 +237,15 @@ export const ALL_PROCEDURES: ProcedureCase[] = [
     // auth (protected)
     q("auth.getSession", undefined, {authenticated: true}),
     q("auth.getSecretMessage", undefined, {authenticated: true}),
+
+    // duplicates
+    q("duplicates.suggest", {entityType: "customers"}),
+    q("duplicates.search", {entityType: "customers", search: "a"}),
+    q("duplicates.preview", {entityType: "customers", ids: [999999001, 999999002]}),
+    m("duplicates.merge", {
+        entityType: "customers",
+        ids: [999999001, 999999002],
+        confirmation: "MERGE",
+        acknowledged: true,
+    }),
 ];

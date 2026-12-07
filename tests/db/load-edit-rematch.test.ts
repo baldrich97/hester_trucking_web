@@ -83,9 +83,11 @@ describe("load edit rematch (dev DB via tRPC)", () => {
         expect(newJob?.Weeklies?.ID).not.toBe(originalJob!.WeeklyID);
         expect(newJob?.Dailies?.Week).toBe(TEST_WEEK);
 
-        // Original job/weekly left intact for any other loads still attached.
+        // Original empty job/weekly is pruned after rematch.
         const untouchedJob = await prisma.jobs.findUnique({where: {ID: originalJobId}});
-        expect(untouchedJob?.CompanyRate).toBe(17);
+        expect(untouchedJob).toBeNull();
+        const originalWeekly = await prisma.weeklies.findUnique({where: {ID: originalJob!.WeeklyID}});
+        expect(originalWeekly).toBeNull();
 
         await trackLoadGraph(prisma, tracker, loadId);
     });

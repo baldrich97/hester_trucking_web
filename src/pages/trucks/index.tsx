@@ -9,11 +9,12 @@ import GenericTable, { GenericTableHandle } from "../../elements/GenericTable";
 import SearchBar from "../../elements/SearchBar";
 import Divider from "@mui/material/Divider";
 import { TableColumnsType, TableColumnOverridesType } from "../../utils/types";
+import { notDeleted } from "../../server/router/_dropdownSearch";
 
 type TrucksType = z.infer<typeof TrucksModel>;
 
 const columns: TableColumnsType = [
-  { name: "Name" },
+  { name: "TruckNumber", as: "Truck Number" },
   { name: "VIN" },
   { name: "Notes" },
   { name: "ID", as: "", navigateTo: "/trucks/" },
@@ -52,7 +53,7 @@ const Trucks = ({ trucks, count }: { trucks: TrucksType[]; count: number }) => {
       </Grid2>
       <Divider flexItem orientation={"vertical"} sx={{ mr: "-1px" }} variant={"fullWidth"} />
       <Grid2 xs={4}>
-        <Truck />
+        <Truck onCreated={() => tableRef.current?.refresh()} />
       </Grid2>
     </Grid2>
   );
@@ -61,8 +62,12 @@ const Trucks = ({ trucks, count }: { trucks: TrucksType[]; count: number }) => {
 export default Trucks;
 
 export const getServerSideProps: GetServerSideProps = async () => {
-  const count = await prisma.trucks.count();
-  const trucks = await prisma.trucks.findMany({ take: 10, orderBy: { ID: "desc" } });
+  const count = await prisma.trucks.count({where: notDeleted});
+  const trucks = await prisma.trucks.findMany({
+    where: notDeleted,
+    take: 10,
+    orderBy: {ID: "desc"},
+  });
 
   return {
     props: {

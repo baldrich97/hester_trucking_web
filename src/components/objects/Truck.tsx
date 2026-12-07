@@ -8,6 +8,8 @@ import {trpc} from "../../utils/trpc";
 import {useRouter} from "next/router";
 import GenericForm from "../../elements/GenericForm";
 import {toast} from "react-toastify";
+import {confirmDestructive} from "../../utils/appConfirm";
+import {applyTruckIdentity} from "../../utils/truckIdentity";
 
 type TrucksType = z.infer<typeof TrucksModel>;
 import {FormFieldsType, SelectDataType} from "../../utils/types";
@@ -44,7 +46,9 @@ const Truck = ({
         [states],
     );
 
-    const trucksFormSchema = TrucksModel.omit({ModelYear: true}).extend({
+    const trucksFormSchema = TrucksModel.omit({ModelYear: true, Name: true}).extend({
+        Name: z.string().optional(),
+        TruckNumber: z.string().min(1, "Truck number is required."),
         ModelYear: z.preprocess((v) => {
             if (v === "" || v === null || v === undefined) return null;
             const n = typeof v === "number" ? v : parseInt(String(v), 10);
@@ -83,9 +87,28 @@ const Truck = ({
         },
     });
 
+    const softDelete = trpc.useMutation("trucks.softDelete", {
+        async onSuccess() {
+            toast("Truck deleted.", {autoClose: 2000, type: "success"});
+            await router.push("/trucks");
+        },
+        onError(e) {
+            toast.error(e.message);
+        },
+    });
+
     const onSubmit = async (data: ValidationSchema) => {
         toast("Submitting...", {autoClose: 2000, type: "info"});
-        await addOrUpdateTruck.mutateAsync(data);
+        const identity = applyTruckIdentity({
+            ...data,
+            Name: data.Name ?? "",
+            TruckNumber: data.TruckNumber,
+        });
+        await addOrUpdateTruck.mutateAsync({
+            ...data,
+            ...identity,
+            Name: identity.Name,
+        });
         if (initialTruck && !skipRouteRefresh) {
             await router.replace(router.asPath);
         }
@@ -93,12 +116,13 @@ const Truck = ({
 
     const fields: FormFieldsType = [
         {
-            name: "Name",
+            name: "TruckNumber",
             size: 6,
             required: true,
             shouldErrorOn: ["required", "too_small"],
-            errorMessage: "Truck name is required.",
+            errorMessage: "Truck number is required.",
             type: "textfield",
+            label: "Truck Number",
         },
         {name: "VIN", size: 6, required: false, type: "textfield"},
         {name: "Make", size: 4, required: false, type: "textfield"},
@@ -120,7 +144,6 @@ const Truck = ({
             type: "selectList",
             coerceNumberOrNull: true,
         },
-        {name: "TruckNumber", size: 6, required: false, type: "textfield", label: "Truck Number"},
         {name: "Active", size: 6, required: false, type: "checkbox", label: "Active"},
         {name: "Notes", size: 12, required: false, type: "textfield", multiline: true},
     ];
@@ -153,8 +176,22 @@ const Truck = ({
                 control={control}
                 fields={fields}
                 selectData={selectData}
-                submitDisabled={addOrUpdateTruck.isLoading}
+                submitDisabled={addOrUpdateTruck.isLoading || softDelete.isLoading}
                 submitLabel={submitLabel}
+                onDelete={
+                    initialTruck
+                        ? () =>
+                              confirmDestructive({
+                                  title: "Delete truck?",
+                                  message:
+                                      "This hides the truck from lists and dropdowns. Loads already on this truck stay attached. Merge duplicates first if you need those loads on another truck. This cannot be undone from the trucks list.",
+                                  confirmLabel: "Delete",
+                                  onConfirm: () =>
+                                      softDelete.mutate({ID: initialTruck.ID}),
+                              })
+                        : undefined
+                }
+                deleteDisabled={softDelete.isLoading}
             />
         </Box>
     );
