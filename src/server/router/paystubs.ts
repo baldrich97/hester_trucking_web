@@ -177,17 +177,14 @@ export const paystubsRouter = createRouter()
 
             await ctx.prisma.$transaction(async (tx) => {
                 const paystub = await tx.payStubs.create({data: rest});
-
-                for (const jobId of jobIds) {
-                    await tx.jobs.update({
-                        where: {ID: jobId},
-                        data: {
-                            PayStubID: paystub.ID,
-                            PaidOut: true,
-                        },
-                    });
-                }
-            });
+                await tx.jobs.updateMany({
+                    where: {ID: {in: jobIds}},
+                    data: {
+                        PayStubID: paystub.ID,
+                        PaidOut: true,
+                    },
+                });
+            }, {timeout: 15000});
 
             return true;
         },

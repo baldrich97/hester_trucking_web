@@ -176,7 +176,7 @@ describe("paystubs.put marks jobs paid", () => {
             {ID: 43, DriverID: 1, PaidOut: false, PayStubID: null},
         ] as never);
         prisma.payStubs.create.mockResolvedValue({ID: 99} as never);
-        prisma.jobs.update.mockResolvedValue({ID: 1} as never);
+        prisma.jobs.updateMany.mockResolvedValue({count: 2} as never);
         const ctx = await createTestContext(prisma);
         const result = await callTrpcMutation(
             "paystubs.put",
@@ -195,12 +195,11 @@ describe("paystubs.put marks jobs paid", () => {
             ctx,
         );
         expect(result).toBe(true);
-        expect(prisma.jobs.update).toHaveBeenCalledWith(
-            expect.objectContaining({
-                where: {ID: 42},
-                data: {PayStubID: 99, PaidOut: true},
-            }),
-        );
+        expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {timeout: 15000});
+        expect(prisma.jobs.updateMany).toHaveBeenCalledWith({
+            where: {ID: {in: [42, 43]}},
+            data: {PayStubID: 99, PaidOut: true},
+        });
     });
 });
 
